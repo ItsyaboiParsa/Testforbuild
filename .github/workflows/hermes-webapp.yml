@@ -27,7 +27,7 @@ jobs:
       - name: Enable pnpm via corepack
         run: |
           corepack enable
-          corepack prepare pnpm@latest --activate || true
+          corepack prepare pnpm@12.15.0 --activate
           node --version
           pnpm --version || true
 
