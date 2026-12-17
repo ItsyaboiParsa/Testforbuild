@@ -1,0 +1,53 @@
+name: Build Hermes webapp bundle
+
+on:
+  push:
+    paths:
+      - ".github/workflows/hermes-webapp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone hermes-agent at pinned commit
+        run: |
+          git clone --filter=blob:none https://github.com/NousResearch/hermes-agent.git hermes-agent
+          cd hermes-agent
+          git checkout bfc3c81caa2837c53baa6930c3c9a458b1c0acc0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Enable pnpm via corepack
+        run: |
+          corepack enable
+          corepack prepare pnpm@latest --activate || true
+          node --version
+          pnpm --version || true
+
+      - name: Build webapp bundle
+        working-directory: hermes-agent
+        run: node apps/desktop/scripts/build-webapp.mjs
+
+      - name: Package bundle
+        run: |
+          ls hermes-agent/apps/desktop/dist-webapp
+          tar -czf hermes-webapp-dist.tar.gz -C hermes-agent/apps/desktop dist-webapp
+          ls -lh hermes-webapp-dist.tar.gz
+          sha256sum hermes-webapp-dist.tar.gz
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete webapp-bfc3c81 --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create webapp-bfc3c81 hermes-webapp-dist.tar.gz \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Hermes webapp bundle bfc3c81" \
+            --notes "dist-webapp bundle for hermes-agent commit bfc3c81caa2837c53baa6930c3c9a458b1c0acc0"
